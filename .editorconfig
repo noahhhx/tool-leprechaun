@@ -1,0 +1,25 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# RuneLite style, enforced by config/checkstyle/checkstyle.xml
+[*.java]
+indent_style = tab
+ij_java_class_brace_style = next_line
+ij_java_method_brace_style = next_line
+ij_java_brace_style = next_line
+ij_java_else_on_new_line = true
+ij_java_catch_on_new_line = true
+ij_java_finally_on_new_line = true
+ij_java_while_on_new_line = true
+
+[*.{kts,toml,yml,yaml,nix}]
+indent_style = space
+indent_size = 2
+
+[*.kts]
+indent_size = 4

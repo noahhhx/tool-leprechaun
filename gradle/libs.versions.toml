@@ -1,0 +1,13 @@
+[versions]
+runelite = "1.13.10"
+lombok = "1.18.48"
+checkstyle = "14.5.0"
+
+[libraries]
+runelite-client = { module = "net.runelite:client", version.ref = "runelite" }
+runelite-jshell = { module = "net.runelite:jshell", version.ref = "runelite" }
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
+junit-bom = "org.junit:junit-bom:5.14.5"
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+mockito = "org.mockito:mockito-core:5.25.0"

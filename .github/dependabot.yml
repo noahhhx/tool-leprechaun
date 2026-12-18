@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    registries: [runelite]
+    groups:
+      runelite:
+        patterns: ["net.runelite:*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+registries:
+  runelite:
+    type: maven-repository
+    url: https://repo.runelite.net

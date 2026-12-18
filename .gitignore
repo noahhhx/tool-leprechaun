@@ -1,0 +1,7 @@
+.gradle/
+build/
+.devenv*
+devenv.local.nix
+.direnv/
+.idea/
+*.iml
