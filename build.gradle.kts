@@ -34,4 +34,15 @@ subprojects {
         "testImplementation"(catalog.mockito)
         "testRuntimeOnly"(catalog.junit.launcher)
     }
+
+    // RuneLite gives each sideloaded JAR its own class loader, so a plugin JAR
+    // must carry the shared code it uses.
+    if (name != "common") {
+        tasks.named<Jar>("jar") {
+            val runtimeClasspath = configurations.named("runtimeClasspath")
+            dependsOn(runtimeClasspath)
+            from(runtimeClasspath.map { files -> files.map { zipTree(it) } })
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
+    }
 }

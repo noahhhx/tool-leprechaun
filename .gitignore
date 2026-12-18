@@ -5,3 +5,5 @@ devenv.local.nix
 .direnv/
 .idea/
 *.iml
+result
+result-*

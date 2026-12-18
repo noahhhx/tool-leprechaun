@@ -16,3 +16,12 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
+
+  # Fails when deps.json no longer matches the Gradle dependencies.
+  # Regenerate it with: nix build .#default.mitmCache.updateScript && ./result
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: nix build .#default
