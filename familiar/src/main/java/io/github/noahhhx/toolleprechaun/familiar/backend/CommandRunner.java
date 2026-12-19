@@ -5,5 +5,12 @@ import java.util.List;
 
 public interface CommandRunner
 {
-	CommandResult run(List<String> argv) throws IOException, InterruptedException;
+	long DEFAULT_TIMEOUT_SECONDS = 30;
+
+	CommandResult run(List<String> argv, long timeoutSeconds) throws IOException, InterruptedException;
+
+	default CommandResult run(List<String> argv) throws IOException, InterruptedException
+	{
+		return run(argv, DEFAULT_TIMEOUT_SECONDS);
+	}
 }

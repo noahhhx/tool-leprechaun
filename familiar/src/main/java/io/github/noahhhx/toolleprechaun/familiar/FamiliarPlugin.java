@@ -13,6 +13,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -52,7 +53,8 @@ public class FamiliarPlugin extends Plugin
 	private Gson gson;
 
 	private volatile AgentBackend backend;
-	private ScheduledExecutorService executor;
+	private ScheduledExecutorService poller;
+	private ExecutorService actions;
 	private FamiliarPanel panel;
 	private NavigationButton navButton;
 	private StatusTracker tracker;
@@ -68,13 +70,9 @@ public class FamiliarPlugin extends Plugin
 	{
 		backend = buildBackend();
 		tracker = new StatusTracker();
-		executor = Executors.newSingleThreadScheduledExecutor(r ->
-		{
-			Thread t = new Thread(r, "familiar-backend");
-			t.setDaemon(true);
-			return t;
-		});
-		panel = new FamiliarPanel(config, executor, () -> backend);
+		poller = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "familiar-poller"));
+		actions = Executors.newSingleThreadExecutor(r -> daemon(r, "familiar-actions"));
+		panel = new FamiliarPanel(config, actions, poller, () -> backend);
 		navButton = NavigationButton.builder()
 			.tooltip("Familiar")
 			.icon(icon())
@@ -82,14 +80,15 @@ public class FamiliarPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
-		executor.scheduleWithFixedDelay(this::refresh, 0, REFRESH_SECONDS, TimeUnit.SECONDS);
+		poller.scheduleWithFixedDelay(this::refresh, 0, REFRESH_SECONDS, TimeUnit.SECONDS);
 	}
 
 	@Override
 	protected void shutDown()
 	{
 		clientToolbar.removeNavigation(navButton);
-		executor.shutdownNow();
+		poller.shutdownNow();
+		actions.shutdownNow();
 		panel = null;
 		navButton = null;
 	}
@@ -105,8 +104,14 @@ public class FamiliarPlugin extends Plugin
 
 	private AgentBackend buildBackend()
 	{
-		return config.backend().create(new BackendContext(config.hcPath(), config.herdrAppPath(),
-			config.herdrSpace(), config.agentCommand(), config.agentArgs(), gson, new ProcessCommandRunner()));
+		return config.backend().create(new BackendContext(config, gson, new ProcessCommandRunner()));
+	}
+
+	private static Thread daemon(Runnable r, String name)
+	{
+		Thread t = new Thread(r, name);
+		t.setDaemon(true);
+		return t;
 	}
 
 	private void refresh()

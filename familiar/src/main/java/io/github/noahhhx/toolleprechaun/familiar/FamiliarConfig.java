@@ -30,31 +30,31 @@ public interface FamiliarConfig extends Config
 		return true;
 	}
 
-	@ConfigItem(keyName = "hcPath", name = "hc path", description = "Herdr Core executable", section = herdrSection, position = 0)
+	@ConfigItem(keyName = "hcPath", name = "pi: hc path", description = "Herdr Core executable", section = herdrSection, position = 0)
 	default String hcPath()
 	{
 		return "hc";
 	}
 
-	@ConfigItem(keyName = "herdrAppPath", name = "herdr-app path", description = "Herdr desktop app executable", section = herdrSection, position = 1)
+	@ConfigItem(keyName = "herdrAppPath", name = "pi: herdr-app path", description = "Herdr desktop app executable", section = herdrSection, position = 1)
 	default String herdrAppPath()
 	{
 		return "herdr-app";
 	}
 
-	@ConfigItem(keyName = "herdrSpace", name = "Herdr space", description = "Space that shows the sessions", section = herdrSection, position = 2)
+	@ConfigItem(keyName = "herdrSpace", name = "pi: Herdr space", description = "Space that shows the sessions", section = herdrSection, position = 2)
 	default String herdrSpace()
 	{
 		return "familiar";
 	}
 
-	@ConfigItem(keyName = "agentCommand", name = "Agent command", description = "Interactive agent to run", section = herdrSection, position = 3)
+	@ConfigItem(keyName = "agentCommand", name = "pi command", description = "pi executable to run", section = herdrSection, position = 3)
 	default String agentCommand()
 	{
 		return "pi";
 	}
 
-	@ConfigItem(keyName = "agentArgs", name = "Agent arguments", description = "Extra arguments, split on whitespace", section = herdrSection, position = 4)
+	@ConfigItem(keyName = "agentArgs", name = "pi arguments", description = "Extra arguments for pi, split on whitespace", section = herdrSection, position = 4)
 	default String agentArgs()
 	{
 		return "";

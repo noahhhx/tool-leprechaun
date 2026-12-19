@@ -10,6 +10,7 @@ public enum SessionStatus
 	BLOCKED,
 	ERROR,
 	STARTING,
+	EXITED,
 	UNKNOWN;
 
 	public static SessionStatus parse(String hcStatus)
@@ -30,6 +31,6 @@ public enum SessionStatus
 
 	public boolean needsAttention()
 	{
-		return this == DONE || this == BLOCKED || this == ERROR;
+		return this == DONE || this == EXITED || this == BLOCKED || this == ERROR;
 	}
 }

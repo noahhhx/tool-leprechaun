@@ -1,16 +1,13 @@
 package io.github.noahhhx.toolleprechaun.familiar.backend;
 
 import com.google.gson.Gson;
+import io.github.noahhhx.toolleprechaun.familiar.FamiliarConfig;
 import lombok.Value;
 
 @Value
 public class BackendContext
 {
-	String hcPath;
-	String herdrAppPath;
-	String herdrSpace;
-	String agentCommand;
-	String agentArgs;
+	FamiliarConfig config;
 	Gson gson;
 	CommandRunner runner;
 }

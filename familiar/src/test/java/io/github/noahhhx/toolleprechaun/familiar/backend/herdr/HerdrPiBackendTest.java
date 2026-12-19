@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
+import io.github.noahhhx.toolleprechaun.familiar.FamiliarConfig;
 import io.github.noahhhx.toolleprechaun.familiar.backend.AgentSession;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendContext;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendException;
@@ -27,6 +28,7 @@ class HerdrPiBackendTest
 	private static class FakeRunner implements CommandRunner
 	{
 		final List<List<String>> calls = new ArrayList<>();
+		final List<Long> timeouts = new ArrayList<>();
 		final Function<List<String>, CommandResult> handler;
 
 		FakeRunner(Function<List<String>, CommandResult> handler)
@@ -35,9 +37,10 @@ class HerdrPiBackendTest
 		}
 
 		@Override
-		public CommandResult run(List<String> argv) throws IOException
+		public CommandResult run(List<String> argv, long timeoutSeconds) throws IOException
 		{
 			calls.add(argv);
+			timeouts.add(timeoutSeconds);
 			return handler.apply(argv);
 		}
 	}
@@ -49,8 +52,15 @@ class HerdrPiBackendTest
 
 	private static HerdrPiBackend backend(FakeRunner runner)
 	{
-		return new HerdrPiBackend(new BackendContext("hc", "herdr-app", "familiar", "pi", "--foo bar",
-			new Gson(), runner));
+		FamiliarConfig config = new FamiliarConfig()
+		{
+			@Override
+			public String agentArgs()
+			{
+				return "--foo bar";
+			}
+		};
+		return new HerdrPiBackend(new BackendContext(config, new Gson(), runner));
 	}
 
 	private static SessionRequest request()
@@ -72,6 +82,102 @@ class HerdrPiBackendTest
 		assertEquals(SessionStatus.DONE, sessions.get(2).getStatus());
 		assertEquals("t3", sessions.get(2).getId());
 		assertTrue(runner.calls.get(0).contains("familiar.session=1"));
+		assertTrue(runner.calls.get(0).contains("--all"));
+	}
+
+	@Test
+	void finishedTerminalsAreExited() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> ok("{\"terminals\":["
+			+ "{\"address\":\"t1\",\"name\":\"a\",\"status\":\"done\",\"state\":\"finished\"}]}"));
+		AgentSession session = backend(runner).list().get(0);
+		assertEquals(SessionStatus.EXITED, session.getStatus());
+		assertTrue(session.getStatus().needsAttention());
+	}
+
+	@Test
+	void stopIgnoresKillFailureOfFinishedTerminalAndRemoves() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv ->
+		{
+			if (argv.contains("kill"))
+			{
+				return new CommandResult(1, "", "not running");
+			}
+			if (argv.contains("ls"))
+			{
+				return ok("{\"terminals\":[{\"address\":\"t1\",\"state\":\"finished\"}]}");
+			}
+			return ok("{}");
+		});
+		backend(runner).stop("t1");
+		assertEquals(List.of("hc", "rm", "t1"), runner.calls.get(runner.calls.size() - 1));
+	}
+
+	@Test
+	void stopFailsWhenLiveKillFails()
+	{
+		FakeRunner runner = new FakeRunner(argv ->
+		{
+			if (argv.contains("kill"))
+			{
+				return new CommandResult(1, "", "boom");
+			}
+			return ok("{\"terminals\":[{\"address\":\"t1\",\"state\":\"live\"}]}");
+		});
+		assertThrows(BackendException.class, () -> backend(runner).stop("t1"));
+		assertFalse(runner.calls.stream().anyMatch(c -> c.contains("rm")));
+	}
+
+	@Test
+	void stopIgnoresRmNotFound() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> argv.contains("rm")
+			? new CommandResult(1, "{\"error\":{\"kind\":\"not_found\",\"message\":\"gone\"}}", "")
+			: ok("{}"));
+		backend(runner).stop("t1");
+	}
+
+	@Test
+	void promptStartingWithAtGetsLeadingSpace() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> argv.get(0).equals("herdr-app")
+			? new CommandResult(1, "", "") : ok(RUN_OK));
+		backend(runner).start(new SessionRequest("@notes.md summarise", null, Paths.get("/w")));
+		List<String> run = runner.calls.get(runner.calls.size() - 1);
+		assertEquals(" @notes.md summarise", run.get(run.size() - 1));
+	}
+
+	@Test
+	void sendUsesLongTimeout() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> ok("{}"));
+		backend(runner).send("t1", "hi");
+		assertEquals(75L, runner.timeouts.get(0));
+	}
+
+	@Test
+	void failedRunClosesNewPlaceholderTab()
+	{
+		FakeRunner runner = new FakeRunner(argv ->
+		{
+			if (argv.contains("space.new"))
+			{
+				return ok("{\"space\":\"sp9\",\"tab\":\"tb9\"}");
+			}
+			if (argv.get(0).equals("herdr-app") && argv.contains("ls"))
+			{
+				return ok("{\"spaces\":[]}");
+			}
+			if (argv.get(0).equals("hc"))
+			{
+				return new CommandResult(2, "", "bad");
+			}
+			return ok("{}");
+		});
+		assertThrows(BackendException.class, () -> backend(runner).start(request()));
+		assertEquals(List.of("herdr-app", "do", "tab.close", "--id", "tb9", "--confirmed", "true"),
+			runner.calls.get(runner.calls.size() - 1));
 	}
 
 	@Test

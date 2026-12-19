@@ -8,6 +8,7 @@ import io.github.noahhhx.toolleprechaun.familiar.backend.AgentSession;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendContext;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendException;
 import io.github.noahhhx.toolleprechaun.familiar.backend.CommandResult;
+import io.github.noahhhx.toolleprechaun.familiar.backend.CommandRunner;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionRequest;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionStatus;
 import java.io.IOException;
@@ -26,6 +27,7 @@ public class HerdrPiBackend implements AgentBackend
 	private static final int SLUG_WORDS = 4;
 	private static final int ADOPT_POLLS = 50;
 	private static final long ADOPT_POLL_MS = 100;
+	private static final long SEND_TIMEOUT_SECONDS = 75;
 
 	private final BackendContext context;
 
@@ -41,7 +43,7 @@ public class HerdrPiBackend implements AgentBackend
 		String cwd = request.getCwd().toString();
 		Space space = ensureSpace(cwd);
 
-		List<String> argv = new ArrayList<>(Arrays.asList(context.getHcPath(), "run", "--json", "--bg",
+		List<String> argv = new ArrayList<>(Arrays.asList(context.getConfig().hcPath(), "run", "--json", "--bg",
 			"--no-parent", "--outlive-parent", "--name", name, "--cwd", cwd, "--label", SESSION_LABEL));
 		if (space != null)
 		{
@@ -49,14 +51,26 @@ public class HerdrPiBackend implements AgentBackend
 			argv.add("herdr.space=" + space.id);
 		}
 		argv.add("--");
-		argv.add(context.getAgentCommand());
-		argv.addAll(splitArgs(context.getAgentArgs()));
+		argv.add(context.getConfig().agentCommand());
+		argv.addAll(splitArgs(context.getConfig().agentArgs()));
 		argv.add("--name");
 		argv.add(name);
 		argv.add("--");
-		argv.add(request.getPrompt());
+		argv.add(request.getPrompt().startsWith("@") ? " " + request.getPrompt() : request.getPrompt());
 
-		JsonObject out = parseObject(runChecked(argv));
+		JsonObject out;
+		try
+		{
+			out = parseObject(runChecked(argv));
+		}
+		catch (BackendException e)
+		{
+			if (space != null && space.placeholderTab != null)
+			{
+				closeTab(space.placeholderTab);
+			}
+			throw e;
+		}
 		String address = string(out, "address");
 		// Closing the placeholder before Herdr adopts the terminal empties the space and drops its name.
 		if (space != null && space.placeholderTab != null && awaitAdoption(address))
@@ -69,7 +83,7 @@ public class HerdrPiBackend implements AgentBackend
 	@Override
 	public List<AgentSession> list() throws BackendException
 	{
-		JsonObject root = parseObject(runChecked(Arrays.asList(context.getHcPath(), "ls", "--json",
+		JsonObject root = parseObject(runChecked(Arrays.asList(context.getConfig().hcPath(), "ls", "--json", "--all",
 			"--label", SESSION_LABEL)));
 		List<AgentSession> sessions = new ArrayList<>();
 		JsonElement terminals = root.get("terminals");
@@ -89,8 +103,9 @@ public class HerdrPiBackend implements AgentBackend
 			{
 				continue;
 			}
-			sessions.add(new AgentSession(address, string(t, "name"), string(t, "cwd"),
-				SessionStatus.parse(string(t, "status"))));
+			SessionStatus status = "finished".equals(string(t, "state"))
+				? SessionStatus.EXITED : SessionStatus.parse(string(t, "status"));
+			sessions.add(new AgentSession(address, string(t, "name"), string(t, "cwd"), status));
 		}
 		return sessions;
 	}
@@ -98,30 +113,50 @@ public class HerdrPiBackend implements AgentBackend
 	@Override
 	public void send(String id, String message) throws BackendException
 	{
-		runChecked(Arrays.asList(context.getHcPath(), "send", "--json", id, "--", message));
+		CommandResult result = exec(Arrays.asList(context.getConfig().hcPath(), "send", "--json", id, "--", message), SEND_TIMEOUT_SECONDS);
+		if (result.getExitCode() != 0)
+		{
+			throw new BackendException(failureMessage(result));
+		}
 	}
 
 	@Override
 	public String read(String id, int lines) throws BackendException
 	{
-		return runChecked(Arrays.asList(context.getHcPath(), "read", id, "--lines", Integer.toString(lines)));
+		return runChecked(Arrays.asList(context.getConfig().hcPath(), "read", id, "--lines", Integer.toString(lines)));
 	}
 
 	@Override
 	public void reveal(String id) throws BackendException
 	{
-		runChecked(Arrays.asList(context.getHerdrAppPath(), "do", "agent.focus", "--terminal", id));
+		runChecked(Arrays.asList(context.getConfig().herdrAppPath(), "do", "agent.focus", "--terminal", id));
 	}
 
 	@Override
 	public void stop(String id) throws BackendException
 	{
-		runChecked(Arrays.asList(context.getHcPath(), "kill", id));
-		CommandResult rm = exec(Arrays.asList(context.getHcPath(), "rm", id));
+		CommandResult kill = exec(Arrays.asList(context.getConfig().hcPath(), "kill", id));
+		if (kill.getExitCode() != 0 && !isFinished(id))
+		{
+			throw new BackendException(failureMessage(kill));
+		}
+		CommandResult rm = exec(Arrays.asList(context.getConfig().hcPath(), "rm", id));
 		if (rm.getExitCode() != 0 && !rm.getStdout().contains("not_found") && !rm.getStderr().contains("not_found"))
 		{
 			throw new BackendException(failureMessage(rm));
 		}
+	}
+
+	private boolean isFinished(String id) throws BackendException
+	{
+		for (AgentSession session : list())
+		{
+			if (session.getId().equals(id))
+			{
+				return session.getStatus() == SessionStatus.EXITED;
+			}
+		}
+		return false;
 	}
 
 	static String deriveName(String requested, String prompt, String suffix)
@@ -167,10 +202,10 @@ public class HerdrPiBackend implements AgentBackend
 
 	private Space ensureSpace(String cwd)
 	{
-		String spaceName = context.getHerdrSpace();
+		String spaceName = context.getConfig().herdrSpace();
 		try
 		{
-			CommandResult ls = exec(Arrays.asList(context.getHerdrAppPath(), "ls"));
+			CommandResult ls = exec(Arrays.asList(context.getConfig().herdrAppPath(), "ls"));
 			if (ls.getExitCode() != 0)
 			{
 				log.debug("herdr-app ls failed: {}", ls.getStderr());
@@ -187,7 +222,7 @@ public class HerdrPiBackend implements AgentBackend
 					}
 				}
 			}
-			CommandResult created = exec(Arrays.asList(context.getHerdrAppPath(), "do", "space.new",
+			CommandResult created = exec(Arrays.asList(context.getConfig().herdrAppPath(), "do", "space.new",
 				"--name", spaceName, "--folder", cwd, "--focus", "false"));
 			if (created.getExitCode() != 0)
 			{
@@ -212,7 +247,7 @@ public class HerdrPiBackend implements AgentBackend
 		{
 			for (int i = 0; i < ADOPT_POLLS; i++)
 			{
-				CommandResult ls = exec(Arrays.asList(context.getHerdrAppPath(), "ls"));
+				CommandResult ls = exec(Arrays.asList(context.getConfig().herdrAppPath(), "ls"));
 				if (ls.getExitCode() == 0 && ls.getStdout().replaceAll("\\s", "").contains(needle))
 				{
 					return true;
@@ -235,7 +270,7 @@ public class HerdrPiBackend implements AgentBackend
 	{
 		try
 		{
-			CommandResult r = exec(Arrays.asList(context.getHerdrAppPath(), "do", "tab.close",
+			CommandResult r = exec(Arrays.asList(context.getConfig().herdrAppPath(), "do", "tab.close",
 				"--id", tab, "--confirmed", "true"));
 			if (r.getExitCode() != 0)
 			{
@@ -250,9 +285,14 @@ public class HerdrPiBackend implements AgentBackend
 
 	private CommandResult exec(List<String> argv) throws BackendException
 	{
+		return exec(argv, CommandRunner.DEFAULT_TIMEOUT_SECONDS);
+	}
+
+	private CommandResult exec(List<String> argv, long timeoutSeconds) throws BackendException
+	{
 		try
 		{
-			return context.getRunner().run(argv);
+			return context.getRunner().run(argv, timeoutSeconds);
 		}
 		catch (IOException e)
 		{

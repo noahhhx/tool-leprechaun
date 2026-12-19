@@ -11,8 +11,11 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.MouseEvent;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Supplier;
 import javax.swing.DefaultListModel;
@@ -21,12 +24,15 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.DefaultCaret;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.PluginPanel;
 
@@ -35,35 +41,47 @@ public class FamiliarPanel extends PluginPanel
 	private static final int PREVIEW_LINES = 40;
 
 	private final FamiliarConfig config;
-	private final ExecutorService executor;
+	private final ExecutorService actions;
+	private final Executor poller;
 	private final Supplier<AgentBackend> backend;
 
 	private final JTextArea prompt = new JTextArea(4, 1);
 	private final JTextField name = new JTextField();
-	private final JTextField cwd = new JTextField();
+	private final JTextField cwd = new JTextField()
+	{
+		@Override
+		public String getToolTipText(MouseEvent event)
+		{
+			return "Working directory (default: " + FamiliarPanel.this.config.workingDirectory() + ")";
+		}
+	};
+	private final JButton summon = new JButton("Summon");
 	private final DefaultListModel<AgentSession> model = new DefaultListModel<>();
 	private final JList<AgentSession> list = new JList<>(model);
 	private final JTextArea preview = new JTextArea(12, 1);
+	private final JScrollPane previewScroll = new JScrollPane(preview);
 	private final JTextField reply = new JTextField();
 	private final JLabel status = new JLabel(" ");
+	private List<AgentSession> shown = new ArrayList<>();
+	private String shownPreview = "";
 	private boolean updatingList;
 	private boolean refreshError;
 	private volatile String selectedId;
 
-	public FamiliarPanel(FamiliarConfig config, ExecutorService executor, Supplier<AgentBackend> backend)
+	public FamiliarPanel(FamiliarConfig config, ExecutorService actions, Executor poller, Supplier<AgentBackend> backend)
 	{
 		this.config = config;
-		this.executor = executor;
+		this.actions = actions;
+		this.poller = poller;
 		this.backend = backend;
 		setLayout(new BorderLayout(0, 6));
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 
 		prompt.setLineWrap(true);
 		prompt.setWrapStyleWord(true);
-		cwd.setToolTipText("Working directory (default: " + config.workingDirectory() + ")");
+		ToolTipManager.sharedInstance().registerComponent(cwd);
 		name.setToolTipText("Optional session name");
 		prompt.setToolTipText("Prompt for a new agent session");
-		JButton summon = new JButton("Summon");
 		summon.addActionListener(e -> summon());
 
 		JPanel top = new JPanel(new BorderLayout(0, 4));
@@ -82,14 +100,15 @@ public class FamiliarPanel extends PluginPanel
 			{
 				AgentSession selected = list.getSelectedValue();
 				selectedId = selected == null ? null : selected.getId();
-				preview.setText("");
-				executor.execute(this::refreshPreview);
+				clearPreview();
+				poller.execute(this::refreshPreview);
 			}
 		});
 		JScrollPane listScroll = new JScrollPane(list);
 		listScroll.setPreferredSize(new Dimension(0, 120));
 
 		preview.setEditable(false);
+		((DefaultCaret) preview.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
 		preview.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
 		JButton send = new JButton("Send");
 		send.addActionListener(e -> sendReply());
@@ -107,11 +126,11 @@ public class FamiliarPanel extends PluginPanel
 		buttons.add(dismiss);
 
 		JPanel detail = new JPanel(new BorderLayout(0, 4));
-		detail.add(new JScrollPane(preview), BorderLayout.CENTER);
-		JPanel actions = new JPanel(new GridLayout(2, 1, 0, 4));
-		actions.add(replyRow);
-		actions.add(buttons);
-		detail.add(actions, BorderLayout.SOUTH);
+		detail.add(previewScroll, BorderLayout.CENTER);
+		JPanel actionRows = new JPanel(new GridLayout(2, 1, 0, 4));
+		actionRows.add(replyRow);
+		actionRows.add(buttons);
+		detail.add(actionRows, BorderLayout.SOUTH);
 
 		JPanel middle = new JPanel(new BorderLayout(0, 6));
 		middle.add(listScroll, BorderLayout.NORTH);
@@ -124,23 +143,28 @@ public class FamiliarPanel extends PluginPanel
 
 	void showSessions(List<AgentSession> sessions)
 	{
-		String selected = selectedId;
-		boolean found = false;
-		updatingList = true;
-		model.clear();
-		for (AgentSession session : sessions)
+		if (!sessions.equals(shown))
 		{
-			model.addElement(session);
-			if (session.getId().equals(selected))
+			String selected = selectedId;
+			boolean found = false;
+			updatingList = true;
+			model.clear();
+			for (AgentSession session : sessions)
 			{
-				list.setSelectedIndex(model.size() - 1);
-				found = true;
+				model.addElement(session);
+				if (session.getId().equals(selected))
+				{
+					list.setSelectedIndex(model.size() - 1);
+					found = true;
+				}
 			}
-		}
-		updatingList = false;
-		if (!found)
-		{
-			selectedId = null;
+			updatingList = false;
+			shown = new ArrayList<>(sessions);
+			if (!found && selected != null)
+			{
+				selectedId = null;
+				clearPreview();
+			}
 		}
 		if (refreshError)
 		{
@@ -174,10 +198,16 @@ public class FamiliarPanel extends PluginPanel
 			String text = backend.get().read(id, PREVIEW_LINES);
 			SwingUtilities.invokeLater(() ->
 			{
-				if (id.equals(selectedId))
+				if (id.equals(selectedId) && !text.equals(shownPreview))
 				{
+					JScrollBar bar = previewScroll.getVerticalScrollBar();
+					boolean atBottom = bar.getValue() + bar.getVisibleAmount() >= bar.getMaximum() - 2;
+					shownPreview = text;
 					preview.setText(text);
-					preview.setCaretPosition(preview.getDocument().getLength());
+					if (atBottom)
+					{
+						preview.setCaretPosition(preview.getDocument().getLength());
+					}
 				}
 			});
 		}
@@ -185,6 +215,12 @@ public class FamiliarPanel extends PluginPanel
 		{
 			SwingUtilities.invokeLater(() -> showError(e.getMessage()));
 		}
+	}
+
+	private void clearPreview()
+	{
+		shownPreview = "";
+		preview.setText("");
 	}
 
 	private void summon()
@@ -195,9 +231,11 @@ public class FamiliarPanel extends PluginPanel
 			showError("Enter a prompt first.");
 			return;
 		}
-		String dir = cwd.getText().trim().isEmpty() ? config.workingDirectory() : cwd.getText().trim();
+		String dir = PathUtil.expandHome(cwd.getText().trim().isEmpty() ? config.workingDirectory() : cwd.getText().trim());
 		SessionRequest request = new SessionRequest(text, name.getText().trim(), Paths.get(dir));
-		executor.execute(() ->
+		summon.setEnabled(false);
+		summon.setText("Summoning…");
+		actions.execute(() ->
 		{
 			try
 			{
@@ -212,6 +250,14 @@ public class FamiliarPanel extends PluginPanel
 			catch (BackendException | RuntimeException e)
 			{
 				SwingUtilities.invokeLater(() -> showError(e.getMessage()));
+			}
+			finally
+			{
+				SwingUtilities.invokeLater(() ->
+				{
+					summon.setText("Summon");
+					summon.setEnabled(true);
+				});
 			}
 		});
 	}
@@ -258,7 +304,7 @@ public class FamiliarPanel extends PluginPanel
 			showError("Select a session first.");
 			return;
 		}
-		executor.execute(() ->
+		actions.execute(() ->
 		{
 			try
 			{
