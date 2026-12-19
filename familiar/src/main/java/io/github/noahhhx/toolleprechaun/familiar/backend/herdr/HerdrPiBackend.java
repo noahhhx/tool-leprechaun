@@ -53,6 +53,7 @@ public class HerdrPiBackend implements AgentBackend
 		argv.addAll(splitArgs(context.getAgentArgs()));
 		argv.add("--name");
 		argv.add(name);
+		argv.add("--");
 		argv.add(request.getPrompt());
 
 		JsonObject out = parseObject(runChecked(argv));
@@ -97,7 +98,7 @@ public class HerdrPiBackend implements AgentBackend
 	@Override
 	public void send(String id, String message) throws BackendException
 	{
-		runChecked(Arrays.asList(context.getHcPath(), "send", id, message, "--json"));
+		runChecked(Arrays.asList(context.getHcPath(), "send", "--json", id, "--", message));
 	}
 
 	@Override

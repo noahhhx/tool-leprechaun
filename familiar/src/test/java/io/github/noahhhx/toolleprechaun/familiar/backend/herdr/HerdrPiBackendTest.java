@@ -95,7 +95,17 @@ class HerdrPiBackendTest
 		assertTrue(run.contains("familiar.session=1"));
 		assertTrue(run.contains("herdr.space=sp1"));
 		assertTrue(run.containsAll(List.of("pi", "--foo", "bar")));
+		assertEquals("--", run.get(run.size() - 2));
 		assertEquals("fix the login bug", run.get(run.size() - 1));
+	}
+
+	@Test
+	void sendPassesFlagLikeRepliesAsText() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> ok("{}"));
+		backend(runner).send("t1", "-v please");
+		List<String> send = runner.calls.get(0);
+		assertEquals(List.of("--", "-v please"), send.subList(send.size() - 2, send.size()));
 	}
 
 	@Test
