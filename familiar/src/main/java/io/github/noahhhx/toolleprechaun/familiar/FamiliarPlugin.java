@@ -125,7 +125,7 @@ public class FamiliarPlugin extends Plugin
 		}
 		catch (BackendException e)
 		{
-			SwingUtilities.invokeLater(() -> target.showError(e.getMessage()));
+			SwingUtilities.invokeLater(() -> target.showRefreshError(e.getMessage()));
 		}
 		catch (RuntimeException e)
 		{

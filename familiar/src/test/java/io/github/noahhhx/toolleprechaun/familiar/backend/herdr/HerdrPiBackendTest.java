@@ -99,6 +99,35 @@ class HerdrPiBackendTest
 	}
 
 	@Test
+	void newSpaceClosesPlaceholderOnlyAfterAdoption() throws Exception
+	{
+		int[] lsAfterRun = {0};
+		boolean[] ran = {false};
+		FakeRunner runner = new FakeRunner(argv ->
+		{
+			if (argv.get(0).equals("hc"))
+			{
+				ran[0] = true;
+				return ok(RUN_OK);
+			}
+			if (argv.contains("space.new"))
+			{
+				return ok("{\"space\":\"sp9\",\"tab\":\"tb9\",\"terminal\":\"t1\"}");
+			}
+			if (argv.contains("ls") && ran[0] && ++lsAfterRun[0] >= 2)
+			{
+				return ok("{\"spaces\":[{\"id\":\"sp9\",\"tabs\":[{\"terminals\":[{\"terminal\": \"t8y\"}]}]}]}");
+			}
+			return ok("{\"spaces\":[]}");
+		});
+		backend(runner).start(request());
+		List<String> last = runner.calls.get(runner.calls.size() - 1);
+		assertEquals(List.of("herdr-app", "do", "tab.close", "--id", "tb9", "--confirmed", "true"), last);
+		assertEquals(2, lsAfterRun[0]);
+		assertTrue(runner.calls.stream().anyMatch(c -> c.contains("herdr.space=sp9")));
+	}
+
+	@Test
 	void startSucceedsWhenHerdrAppFails() throws Exception
 	{
 		FakeRunner runner = new FakeRunner(argv ->

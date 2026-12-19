@@ -47,6 +47,8 @@ public class FamiliarPanel extends PluginPanel
 	private final JTextField reply = new JTextField();
 	private final JLabel status = new JLabel(" ");
 	private boolean updatingList;
+	private boolean refreshError;
+	private volatile String selectedId;
 
 	public FamiliarPanel(FamiliarConfig config, ExecutorService executor, Supplier<AgentBackend> backend)
 	{
@@ -60,6 +62,7 @@ public class FamiliarPanel extends PluginPanel
 		prompt.setWrapStyleWord(true);
 		cwd.setToolTipText("Working directory (default: " + config.workingDirectory() + ")");
 		name.setToolTipText("Optional session name");
+		prompt.setToolTipText("Prompt for a new agent session");
 		JButton summon = new JButton("Summon");
 		summon.addActionListener(e -> summon());
 
@@ -77,6 +80,8 @@ public class FamiliarPanel extends PluginPanel
 		{
 			if (!e.getValueIsAdjusting() && !updatingList)
 			{
+				AgentSession selected = list.getSelectedValue();
+				selectedId = selected == null ? null : selected.getId();
 				preview.setText("");
 				executor.execute(this::refreshPreview);
 			}
@@ -92,7 +97,8 @@ public class FamiliarPanel extends PluginPanel
 		JPanel replyRow = new JPanel(new BorderLayout(4, 0));
 		replyRow.add(reply, BorderLayout.CENTER);
 		replyRow.add(send, BorderLayout.EAST);
-		JButton open = new JButton("Open in Herdr");
+		JButton open = new JButton("Open");
+		open.setToolTipText("Show the session in the backend's own UI");
 		open.addActionListener(e -> withSelected(id -> backend.get().reveal(id)));
 		JButton dismiss = new JButton("Dismiss");
 		dismiss.addActionListener(e -> dismiss());
@@ -118,7 +124,8 @@ public class FamiliarPanel extends PluginPanel
 
 	void showSessions(List<AgentSession> sessions)
 	{
-		String selected = selectedId();
+		String selected = selectedId;
+		boolean found = false;
 		updatingList = true;
 		model.clear();
 		for (AgentSession session : sessions)
@@ -127,14 +134,29 @@ public class FamiliarPanel extends PluginPanel
 			if (session.getId().equals(selected))
 			{
 				list.setSelectedIndex(model.size() - 1);
+				found = true;
 			}
 		}
 		updatingList = false;
-		showError(" ");
+		if (!found)
+		{
+			selectedId = null;
+		}
+		if (refreshError)
+		{
+			showError(" ");
+		}
+	}
+
+	void showRefreshError(String message)
+	{
+		showError(message);
+		refreshError = true;
 	}
 
 	void showError(String message)
 	{
+		refreshError = false;
 		status.setText(message == null || message.isEmpty() ? " " : message);
 		status.setForeground(ColorScheme.PROGRESS_ERROR_COLOR);
 		status.setToolTipText(message);
@@ -142,7 +164,7 @@ public class FamiliarPanel extends PluginPanel
 
 	void refreshPreview()
 	{
-		String id = selectedId();
+		String id = selectedId;
 		if (id == null)
 		{
 			return;
@@ -152,7 +174,7 @@ public class FamiliarPanel extends PluginPanel
 			String text = backend.get().read(id, PREVIEW_LINES);
 			SwingUtilities.invokeLater(() ->
 			{
-				if (id.equals(selectedId()))
+				if (id.equals(selectedId))
 				{
 					preview.setText(text);
 					preview.setCaretPosition(preview.getDocument().getLength());
@@ -163,12 +185,6 @@ public class FamiliarPanel extends PluginPanel
 		{
 			SwingUtilities.invokeLater(() -> showError(e.getMessage()));
 		}
-	}
-
-	private String selectedId()
-	{
-		AgentSession selected = list.getSelectedValue();
-		return selected == null ? null : selected.getId();
 	}
 
 	private void summon()
@@ -236,7 +252,7 @@ public class FamiliarPanel extends PluginPanel
 
 	private void withSelected(BackendCall call)
 	{
-		String id = selectedId();
+		String id = selectedId;
 		if (id == null)
 		{
 			showError("Select a session first.");
@@ -259,7 +275,7 @@ public class FamiliarPanel extends PluginPanel
 	{
 		JPanel row = new JPanel(new BorderLayout(4, 0));
 		JLabel l = new JLabel(label);
-		l.setPreferredSize(new Dimension(36, 0));
+		l.setPreferredSize(new Dimension(44, 0));
 		row.add(l, BorderLayout.WEST);
 		row.add(field, BorderLayout.CENTER);
 		return row;

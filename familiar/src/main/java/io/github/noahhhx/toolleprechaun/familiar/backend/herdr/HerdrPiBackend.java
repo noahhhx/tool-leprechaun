@@ -24,6 +24,8 @@ public class HerdrPiBackend implements AgentBackend
 	static final String SESSION_LABEL = "familiar.session=1";
 	private static final int MAX_NAME = 32;
 	private static final int SLUG_WORDS = 4;
+	private static final int ADOPT_POLLS = 50;
+	private static final long ADOPT_POLL_MS = 100;
 
 	private final BackendContext context;
 
@@ -54,11 +56,13 @@ public class HerdrPiBackend implements AgentBackend
 		argv.add(request.getPrompt());
 
 		JsonObject out = parseObject(runChecked(argv));
-		if (space != null && space.placeholderTab != null)
+		String address = string(out, "address");
+		// Closing the placeholder before Herdr adopts the terminal empties the space and drops its name.
+		if (space != null && space.placeholderTab != null && awaitAdoption(address))
 		{
 			closeTab(space.placeholderTab);
 		}
-		return new AgentSession(string(out, "address"), name, cwd, SessionStatus.STARTING);
+		return new AgentSession(address, name, cwd, SessionStatus.STARTING);
 	}
 
 	@Override
@@ -198,6 +202,32 @@ public class HerdrPiBackend implements AgentBackend
 			log.debug("Herdr space unavailable: {}", e.getMessage());
 			return null;
 		}
+	}
+
+	private boolean awaitAdoption(String address)
+	{
+		String needle = "\"terminal\":\"" + address + "\"";
+		try
+		{
+			for (int i = 0; i < ADOPT_POLLS; i++)
+			{
+				CommandResult ls = exec(Arrays.asList(context.getHerdrAppPath(), "ls"));
+				if (ls.getExitCode() == 0 && ls.getStdout().replaceAll("\\s", "").contains(needle))
+				{
+					return true;
+				}
+				Thread.sleep(ADOPT_POLL_MS);
+			}
+		}
+		catch (BackendException e)
+		{
+			log.debug("Could not confirm Herdr adopted {}: {}", address, e.getMessage());
+		}
+		catch (InterruptedException e)
+		{
+			Thread.currentThread().interrupt();
+		}
+		return false;
 	}
 
 	private void closeTab(String tab)
