@@ -1,0 +1,62 @@
+package io.github.noahhhx.toolleprechaun.familiar;
+
+import io.github.noahhhx.toolleprechaun.familiar.backend.BackendKind;
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
+
+@ConfigGroup("familiar")
+public interface FamiliarConfig extends Config
+{
+	@ConfigSection(name = "Herdr + pi", description = "Settings for the Herdr + pi backend", position = 10)
+	String herdrSection = "herdr";
+
+	@ConfigItem(keyName = "backend", name = "Backend", description = "Which agent backend runs the sessions", position = 0)
+	default BackendKind backend()
+	{
+		return BackendKind.HERDR_PI;
+	}
+
+	@ConfigItem(keyName = "workingDirectory", name = "Working directory", description = "Default directory sessions start in", position = 1)
+	default String workingDirectory()
+	{
+		return System.getProperty("user.home");
+	}
+
+	@ConfigItem(keyName = "notifyOnFinish", name = "Notify in chat", description = "Post a game message when a session finishes its turn", position = 2)
+	default boolean notifyOnFinish()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "hcPath", name = "hc path", description = "Herdr Core executable", section = herdrSection, position = 0)
+	default String hcPath()
+	{
+		return "hc";
+	}
+
+	@ConfigItem(keyName = "herdrAppPath", name = "herdr-app path", description = "Herdr desktop app executable", section = herdrSection, position = 1)
+	default String herdrAppPath()
+	{
+		return "herdr-app";
+	}
+
+	@ConfigItem(keyName = "herdrSpace", name = "Herdr space", description = "Space that shows the sessions", section = herdrSection, position = 2)
+	default String herdrSpace()
+	{
+		return "familiar";
+	}
+
+	@ConfigItem(keyName = "agentCommand", name = "Agent command", description = "Interactive agent to run", section = herdrSection, position = 3)
+	default String agentCommand()
+	{
+		return "pi";
+	}
+
+	@ConfigItem(keyName = "agentArgs", name = "Agent arguments", description = "Extra arguments, split on whitespace", section = herdrSection, position = 4)
+	default String agentArgs()
+	{
+		return "";
+	}
+}

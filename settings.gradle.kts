@@ -9,4 +9,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("common", "hello-world", "goodbye-world")
+include("common", "hello-world", "goodbye-world", "familiar")
