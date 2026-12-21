@@ -102,6 +102,15 @@ public class FamiliarPlugin extends Plugin
 	{
 		if ("familiar".equals(event.getGroup()))
 		{
+			if ("characterInfo".equals(event.getKey()))
+			{
+				FamiliarPanel target = panel;
+				if (target != null)
+				{
+					SwingUtilities.invokeLater(() -> target.setShareCharacter(config.characterInfo()));
+				}
+				return;
+			}
 			backend = buildBackend();
 		}
 	}

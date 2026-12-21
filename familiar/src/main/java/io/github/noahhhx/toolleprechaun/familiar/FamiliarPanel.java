@@ -212,6 +212,12 @@ public class FamiliarPanel extends PluginPanel
 		}
 	}
 
+	/** Mirrors the config-panel toggle; call on the EDT. */
+	void setShareCharacter(boolean enabled)
+	{
+		shareCharacter.setSelected(enabled);
+	}
+
 	void showRefreshError(String message)
 	{
 		showError(message);
@@ -365,7 +371,7 @@ public class FamiliarPanel extends PluginPanel
 	private void summon(String text)
 	{
 		String dir = PathUtil.expandHome(cwd.getText().trim().isEmpty() ? config.workingDirectory() : cwd.getText().trim());
-		SessionRequest request = new SessionRequest(text, null, Paths.get(dir), shareCharacter.isSelected()
+		SessionRequest request = new SessionRequest(text, null, Paths.get(dir), config.characterInfo()
 			? CharacterContext.instructions(CharacterFile.path()) : null);
 		send.setEnabled(false);
 		send.setText("…");
