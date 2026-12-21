@@ -59,4 +59,10 @@ public interface FamiliarConfig extends Config
 	{
 		return "";
 	}
+
+	@ConfigItem(keyName = "piSessionsDir", name = "pi sessions folder", description = "Where pi saves session transcripts", section = herdrSection, position = 5)
+	default String piSessionsDir()
+	{
+		return "~/.pi/agent/sessions";
+	}
 }

@@ -14,12 +14,16 @@ import io.github.noahhhx.toolleprechaun.familiar.backend.CommandResult;
 import io.github.noahhhx.toolleprechaun.familiar.backend.CommandRunner;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionRequest;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionStatus;
+import io.github.noahhhx.toolleprechaun.familiar.backend.ChatMessage;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class HerdrPiBackendTest
 {
@@ -52,12 +56,23 @@ class HerdrPiBackendTest
 
 	private static HerdrPiBackend backend(FakeRunner runner)
 	{
+		return backend(runner, Paths.get("/nonexistent"));
+	}
+
+	private static HerdrPiBackend backend(FakeRunner runner, Path sessions)
+	{
 		FamiliarConfig config = new FamiliarConfig()
 		{
 			@Override
 			public String agentArgs()
 			{
 				return "--foo bar";
+			}
+
+			@Override
+			public String piSessionsDir()
+			{
+				return sessions.toString();
 			}
 		};
 		return new HerdrPiBackend(new BackendContext(config, new Gson(), runner));
@@ -149,6 +164,27 @@ class HerdrPiBackendTest
 	}
 
 	@Test
+	void transcriptReadsThePiSessionNamedByTheTerminalLabel(@TempDir Path sessions) throws Exception
+	{
+		Path dir = Files.createDirectory(sessions.resolve("--w--"));
+		Files.write(dir.resolve("2026-01-01T00-00-00-000Z_abc-123.jsonl"), List.of(
+			"{\"type\":\"session\",\"id\":\"abc-123\"}",
+			"{\"type\":\"message\",\"id\":\"m1\",\"parentId\":null,\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]}}",
+			"{\"type\":\"message\",\"id\":\"m2\",\"parentId\":\"m1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"hello\"}]}}"));
+		FakeRunner runner = new FakeRunner(argv -> ok("{\"address\":\"t1\",\"labels\":{\"familiar.pi-session\":\"abc-123\"}}"));
+		List<ChatMessage> messages = backend(runner, sessions).transcript("t1");
+		assertEquals(List.of(new ChatMessage(ChatMessage.Role.USER, "hi"), new ChatMessage(ChatMessage.Role.AGENT, "hello")), messages);
+		assertEquals(List.of("hc", "get", "--json", "t1"), runner.calls.get(0));
+	}
+
+	@Test
+	void transcriptIsEmptyForTerminalsWithoutAPiSession() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> ok("{\"address\":\"t1\",\"labels\":{}}"));
+		assertTrue(backend(runner).transcript("t1").isEmpty());
+	}
+
+	@Test
 	void sendUsesLongTimeout() throws Exception
 	{
 		FakeRunner runner = new FakeRunner(argv -> ok("{}"));
@@ -201,6 +237,8 @@ class HerdrPiBackendTest
 		assertTrue(run.contains("familiar.session=1"));
 		assertTrue(run.contains("herdr.space=sp1"));
 		assertTrue(run.containsAll(List.of("pi", "--foo", "bar")));
+		String piSession = run.get(run.indexOf("--session-id") + 1);
+		assertTrue(run.contains("familiar.pi-session=" + piSession));
 		assertEquals("--", run.get(run.size() - 2));
 		assertEquals("fix the login bug", run.get(run.size() - 1));
 	}

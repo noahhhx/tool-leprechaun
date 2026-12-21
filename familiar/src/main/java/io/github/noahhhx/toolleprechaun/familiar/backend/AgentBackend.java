@@ -11,7 +11,8 @@ public interface AgentBackend
 
 	void send(String id, String message) throws BackendException;
 
-	String read(String id, int lines) throws BackendException;
+	/** The conversation so far, oldest first; empty until the agent has recorded anything. */
+	List<ChatMessage> transcript(String id) throws BackendException;
 
 	void reveal(String id) throws BackendException;
 

@@ -7,22 +7,34 @@ import io.github.noahhhx.toolleprechaun.familiar.backend.AgentBackend;
 import io.github.noahhhx.toolleprechaun.familiar.backend.AgentSession;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendContext;
 import io.github.noahhhx.toolleprechaun.familiar.backend.BackendException;
+import io.github.noahhhx.toolleprechaun.familiar.backend.ChatMessage;
 import io.github.noahhhx.toolleprechaun.familiar.backend.CommandResult;
 import io.github.noahhhx.toolleprechaun.familiar.backend.CommandRunner;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionRequest;
 import io.github.noahhhx.toolleprechaun.familiar.backend.SessionStatus;
+import io.github.noahhhx.toolleprechaun.familiar.PathUtil;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class HerdrPiBackend implements AgentBackend
 {
 	static final String SESSION_LABEL = "familiar.session=1";
+	static final String PI_SESSION_LABEL = "familiar.pi-session";
 	private static final int MAX_NAME = 32;
 	private static final int SLUG_WORDS = 4;
 	private static final int ADOPT_POLLS = 50;
@@ -30,6 +42,7 @@ public class HerdrPiBackend implements AgentBackend
 	private static final long SEND_TIMEOUT_SECONDS = 75;
 
 	private final BackendContext context;
+	private final Map<String, Path> transcripts = new ConcurrentHashMap<>();
 
 	public HerdrPiBackend(BackendContext context)
 	{
@@ -41,10 +54,12 @@ public class HerdrPiBackend implements AgentBackend
 	{
 		String name = deriveName(request.getName(), request.getPrompt(), randomSuffix());
 		String cwd = request.getCwd().toString();
+		String piSession = UUID.randomUUID().toString();
 		Space space = ensureSpace(cwd);
 
 		List<String> argv = new ArrayList<>(Arrays.asList(context.getConfig().hcPath(), "run", "--json", "--bg",
-			"--no-parent", "--outlive-parent", "--name", name, "--cwd", cwd, "--label", SESSION_LABEL));
+			"--no-parent", "--outlive-parent", "--name", name, "--cwd", cwd, "--label", SESSION_LABEL,
+			"--label", PI_SESSION_LABEL + "=" + piSession));
 		if (space != null)
 		{
 			argv.add("--label");
@@ -55,6 +70,8 @@ public class HerdrPiBackend implements AgentBackend
 		argv.addAll(splitArgs(context.getConfig().agentArgs()));
 		argv.add("--name");
 		argv.add(name);
+		argv.add("--session-id");
+		argv.add(piSession);
 		argv.add("--");
 		argv.add(request.getPrompt().startsWith("@") ? " " + request.getPrompt() : request.getPrompt());
 
@@ -121,9 +138,49 @@ public class HerdrPiBackend implements AgentBackend
 	}
 
 	@Override
-	public String read(String id, int lines) throws BackendException
+	public List<ChatMessage> transcript(String id) throws BackendException
 	{
-		return runChecked(Arrays.asList(context.getConfig().hcPath(), "read", id, "--lines", Integer.toString(lines)));
+		Path file = transcripts.get(id);
+		if (file == null)
+		{
+			file = findTranscript(id);
+			if (file == null)
+			{
+				return new ArrayList<>();
+			}
+			transcripts.put(id, file);
+		}
+		try
+		{
+			return PiTranscript.parse(Files.readAllLines(file, StandardCharsets.UTF_8), context.getGson());
+		}
+		catch (IOException e)
+		{
+			transcripts.remove(id);
+			throw new BackendException("Could not read transcript: " + e.getMessage(), e);
+		}
+	}
+
+	/** pi names each session file {@code <timestamp>_<id>.jsonl} inside a folder per working directory. */
+	private Path findTranscript(String id) throws BackendException
+	{
+		JsonElement labels = parseObject(runChecked(Arrays.asList(context.getConfig().hcPath(), "get", "--json", id)))
+			.get("labels");
+		String piSession = labels != null && labels.isJsonObject() ? string(labels.getAsJsonObject(), PI_SESSION_LABEL) : null;
+		if (piSession == null)
+		{
+			return null;
+		}
+		String suffix = "_" + piSession + ".jsonl";
+		Path root = Paths.get(PathUtil.expandHome(context.getConfig().piSessionsDir()));
+		try (Stream<Path> files = Files.find(root, 2, (p, a) -> p.getFileName().toString().endsWith(suffix)))
+		{
+			return files.findFirst().orElse(null);
+		}
+		catch (IOException | UncheckedIOException e)
+		{
+			return null;
+		}
 	}
 
 	@Override
@@ -135,6 +192,7 @@ public class HerdrPiBackend implements AgentBackend
 	@Override
 	public void stop(String id) throws BackendException
 	{
+		transcripts.remove(id);
 		CommandResult kill = exec(Arrays.asList(context.getConfig().hcPath(), "kill", id));
 		if (kill.getExitCode() != 0 && !isFinished(id))
 		{

@@ -1,12 +1,12 @@
 package io.github.noahhhx.toolleprechaun.familiar;
 
-final class PathUtil
+public final class PathUtil
 {
 	private PathUtil()
 	{
 	}
 
-	static String expandHome(String path)
+	public static String expandHome(String path)
 	{
 		String home = System.getProperty("user.home");
 		if (path.equals("~"))

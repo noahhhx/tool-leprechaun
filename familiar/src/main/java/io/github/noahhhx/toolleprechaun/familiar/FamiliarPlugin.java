@@ -122,7 +122,7 @@ public class FamiliarPlugin extends Plugin
 			List<AgentSession> sessions = backend.list();
 			List<AgentSession> finished = tracker.update(sessions);
 			SwingUtilities.invokeLater(() -> target.showSessions(sessions));
-			target.refreshPreview();
+			target.refreshTranscript();
 			if (config.notifyOnFinish() && !finished.isEmpty())
 			{
 				clientThread.invokeLater(() -> announce(finished));
