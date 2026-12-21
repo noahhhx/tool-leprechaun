@@ -52,6 +52,9 @@ public class FamiliarPlugin extends Plugin
 	@Inject
 	private Gson gson;
 
+	@Inject
+	private ConfigManager configManager;
+
 	private volatile AgentBackend backend;
 	private ScheduledExecutorService poller;
 	private ExecutorService actions;
@@ -72,7 +75,8 @@ public class FamiliarPlugin extends Plugin
 		tracker = new StatusTracker();
 		poller = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "familiar-poller"));
 		actions = Executors.newSingleThreadExecutor(r -> daemon(r, "familiar-actions"));
-		panel = new FamiliarPanel(config, actions, poller, () -> backend);
+		panel = new FamiliarPanel(config, actions, poller, () -> backend,
+			enabled -> configManager.setConfiguration("familiar", "characterInfo", enabled));
 		navButton = NavigationButton.builder()
 			.tooltip("Familiar")
 			.icon(icon())

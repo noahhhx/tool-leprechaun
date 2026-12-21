@@ -80,7 +80,7 @@ class HerdrPiBackendTest
 
 	private static SessionRequest request()
 	{
-		return new SessionRequest("fix the login bug", null, Paths.get("/w"));
+		return new SessionRequest("fix the login bug", null, Paths.get("/w"), null);
 	}
 
 	@Test
@@ -158,9 +158,31 @@ class HerdrPiBackendTest
 	{
 		FakeRunner runner = new FakeRunner(argv -> argv.get(0).equals("herdr-app")
 			? new CommandResult(1, "", "") : ok(RUN_OK));
-		backend(runner).start(new SessionRequest("@notes.md summarise", null, Paths.get("/w")));
+		backend(runner).start(new SessionRequest("@notes.md summarise", null, Paths.get("/w"), null));
 		List<String> run = runner.calls.get(runner.calls.size() - 1);
 		assertEquals(" @notes.md summarise", run.get(run.size() - 1));
+	}
+
+	@Test
+	void instructionsBecomeAppendSystemPromptBeforeTheSeparator() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> argv.get(0).equals("herdr-app")
+			? new CommandResult(1, "", "") : ok(RUN_OK));
+		backend(runner).start(new SessionRequest("hi", null, Paths.get("/w"), "be nice"));
+		List<String> run = runner.calls.get(runner.calls.size() - 1);
+		int flag = run.indexOf("--append-system-prompt");
+		assertEquals("be nice", run.get(flag + 1));
+		assertTrue(flag < run.lastIndexOf("--"));
+		assertEquals("hi", run.get(run.size() - 1));
+	}
+
+	@Test
+	void noAppendSystemPromptWithoutInstructions() throws Exception
+	{
+		FakeRunner runner = new FakeRunner(argv -> argv.get(0).equals("herdr-app")
+			? new CommandResult(1, "", "") : ok(RUN_OK));
+		backend(runner).start(request());
+		assertFalse(runner.calls.get(runner.calls.size() - 1).contains("--append-system-prompt"));
 	}
 
 	@Test

@@ -30,6 +30,12 @@ public interface FamiliarConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "characterInfo", name = "Share character info", description = "Tell new sessions where to read your character's data (needs the Character Info plugin)", position = 3)
+	default boolean characterInfo()
+	{
+		return false;
+	}
+
 	@ConfigItem(keyName = "hcPath", name = "pi: hc path", description = "Herdr Core executable", section = herdrSection, position = 0)
 	default String hcPath()
 	{

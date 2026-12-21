@@ -9,4 +9,6 @@ public class SessionRequest
 	String prompt;
 	String name;
 	Path cwd;
+	/** Extra system-prompt text for the agent, or null. */
+	String instructions;
 }

@@ -20,17 +20,20 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
+import io.github.noahhhx.toolleprechaun.common.CharacterFile;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -61,6 +64,7 @@ public class FamiliarPanel extends PluginPanel
 	private final ExecutorService actions;
 	private final Executor poller;
 	private final Supplier<AgentBackend> backend;
+	private final JCheckBox shareCharacter = new JCheckBox("Share character info");
 
 	private final DefaultComboBoxModel<AgentSession> sessions = new DefaultComboBoxModel<>();
 	private final JComboBox<AgentSession> picker = new JComboBox<>(sessions);
@@ -74,6 +78,7 @@ public class FamiliarPanel extends PluginPanel
 			return "Working directory (default: " + FamiliarPanel.this.config.workingDirectory() + ")";
 		}
 	};
+	private final JPanel options;
 	private final JPanel cwdRow = new JPanel(new BorderLayout(4, 0));
 	private final JTextArea composer = new JTextArea(3, 1);
 	private final JButton send = new JButton("Send");
@@ -86,7 +91,8 @@ public class FamiliarPanel extends PluginPanel
 	private boolean refreshError;
 	private volatile String selectedId;
 
-	public FamiliarPanel(FamiliarConfig config, ExecutorService actions, Executor poller, Supplier<AgentBackend> backend)
+	public FamiliarPanel(FamiliarConfig config, ExecutorService actions, Executor poller, Supplier<AgentBackend> backend,
+		Consumer<Boolean> setCharacterInfo)
 	{
 		super(false);
 		this.config = config;
@@ -134,6 +140,14 @@ public class FamiliarPanel extends PluginPanel
 		cwdRow.add(new JLabel("Dir"), BorderLayout.WEST);
 		cwdRow.add(cwd, BorderLayout.CENTER);
 
+		shareCharacter.setSelected(config.characterInfo());
+		shareCharacter.setToolTipText("<html>Tell new conversations where your character's data is (Character Info plugin).<br>"
+			+ "Applies to conversations started after you change it.</html>");
+		shareCharacter.addActionListener(e -> setCharacterInfo.accept(shareCharacter.isSelected()));
+		options = new JPanel(new BorderLayout(0, 4));
+		options.add(cwdRow, BorderLayout.NORTH);
+		options.add(shareCharacter, BorderLayout.SOUTH);
+
 		composer.setLineWrap(true);
 		composer.setWrapStyleWord(true);
 		composer.setBorder(new EmptyBorder(4, 6, 4, 6));
@@ -154,7 +168,7 @@ public class FamiliarPanel extends PluginPanel
 		input.add(send, BorderLayout.EAST);
 
 		JPanel footer = new JPanel(new BorderLayout(0, 4));
-		footer.add(cwdRow, BorderLayout.NORTH);
+		footer.add(options, BorderLayout.NORTH);
 		footer.add(input, BorderLayout.CENTER);
 		footer.add(status, BorderLayout.SOUTH);
 
@@ -250,7 +264,7 @@ public class FamiliarPanel extends PluginPanel
 			picker.setSelectedItem(null);
 			updatingPicker = false;
 		}
-		cwdRow.setVisible(id == null);
+		options.setVisible(id == null);
 		send.setText(id == null ? "Start" : "Send");
 		renderChat(true);
 		composer.requestFocusInWindow();
@@ -351,7 +365,8 @@ public class FamiliarPanel extends PluginPanel
 	private void summon(String text)
 	{
 		String dir = PathUtil.expandHome(cwd.getText().trim().isEmpty() ? config.workingDirectory() : cwd.getText().trim());
-		SessionRequest request = new SessionRequest(text, null, Paths.get(dir));
+		SessionRequest request = new SessionRequest(text, null, Paths.get(dir), shareCharacter.isSelected()
+			? CharacterContext.instructions(CharacterFile.path()) : null);
 		send.setEnabled(false);
 		send.setText("…");
 		actions.execute(() ->

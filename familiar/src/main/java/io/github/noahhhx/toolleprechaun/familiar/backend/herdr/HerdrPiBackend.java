@@ -72,6 +72,11 @@ public class HerdrPiBackend implements AgentBackend
 		argv.add(name);
 		argv.add("--session-id");
 		argv.add(piSession);
+		if (request.getInstructions() != null)
+		{
+			argv.add("--append-system-prompt");
+			argv.add(request.getInstructions());
+		}
 		argv.add("--");
 		argv.add(request.getPrompt().startsWith("@") ? " " + request.getPrompt() : request.getPrompt());
 
