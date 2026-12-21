@@ -9,4 +9,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("common", "character-info", "familiar")
+include("common", "character-info", "familiar", "zulrah")
