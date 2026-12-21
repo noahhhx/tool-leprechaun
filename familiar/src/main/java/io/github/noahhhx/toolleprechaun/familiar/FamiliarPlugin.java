@@ -32,7 +32,7 @@ import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 
 @Slf4j
-@PluginDescriptor(name = "Familiar", description = "Start and manage coding-agent sessions", tags = {"agent", "pi", "herdr"})
+@PluginDescriptor(name = "[TL☘️] Familiar", description = "Start and manage coding-agent sessions", tags = {"agent", "pi", "herdr"})
 public class FamiliarPlugin extends Plugin
 {
 	private static final int REFRESH_SECONDS = 3;

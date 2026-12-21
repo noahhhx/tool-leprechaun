@@ -34,7 +34,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 
 @Slf4j
 @PluginDescriptor(
-	name = "Character Info",
+	name = "[TL☘️] Character Info",
 	description = "Writes the logged-in character's skills, gear, bank and quests to a JSON file for other tools",
 	tags = {"character", "export", "json", "agent"}
 )
