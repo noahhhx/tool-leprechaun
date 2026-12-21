@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +41,8 @@ import net.runelite.client.plugins.PluginDescriptor;
 public class CharacterInfoPlugin extends Plugin
 {
 	/** Write at most once per this many game ticks. */
-	private static final int MIN_TICKS_BETWEEN_WRITES = 3;
+	private static final int QUEST_REFRESH_TICKS = 100;
+	private static final int MIN_TICKS_BETWEEN_WRITES = 5;
 
 	@Inject
 	private Client client;
@@ -58,6 +60,7 @@ public class CharacterInfoPlugin extends Plugin
 	private boolean dirty;
 	private boolean questsDirty;
 	private int ticksSinceWrite;
+	private int ticksSinceQuests;
 	private int lastQuestPoints = -1;
 	private List<QuestInfo> quests;
 	private List<ItemInfo> bankItems;
@@ -105,7 +108,6 @@ public class CharacterInfoPlugin extends Plugin
 		if (state == GameState.LOGGED_IN)
 		{
 			dirty = true;
-			questsDirty = true;
 		}
 		else if (state == GameState.LOGIN_SCREEN)
 		{
@@ -142,6 +144,16 @@ public class CharacterInfoPlugin extends Plugin
 	public void onGameTick(GameTick event)
 	{
 		ticksSinceWrite++;
+		if (++ticksSinceQuests >= QUEST_REFRESH_TICKS)
+		{
+			ticksSinceQuests = 0;
+			questsDirty = true;
+		}
+		ExecutorService target = writer;
+		if (target == null || target.isShutdown())
+		{
+			return;
+		}
 		int questPoints = client.getVarpValue(VarPlayerID.QP);
 		if (questPoints != lastQuestPoints)
 		{
@@ -165,7 +177,14 @@ public class CharacterInfoPlugin extends Plugin
 		SnapshotInputs inputs = gather(player);
 		dirty = false;
 		ticksSinceWrite = 0;
-		writer.execute(() -> write(inputs));
+		try
+		{
+			target.execute(() -> write(inputs));
+		}
+		catch (RejectedExecutionException e)
+		{
+			log.debug("Writer shut down; dropping snapshot");
+		}
 	}
 
 	private void resetSession()
@@ -173,6 +192,7 @@ public class CharacterInfoPlugin extends Plugin
 		dirty = false;
 		questsDirty = false;
 		lastQuestPoints = -1;
+		ticksSinceQuests = 0;
 		quests = null;
 		bankItems = null;
 		bankSeenAt = null;
@@ -293,21 +313,28 @@ public class CharacterInfoPlugin extends Plugin
 		{
 			return;
 		}
-		target.execute(() ->
+		try
 		{
-			try
+			target.execute(() ->
 			{
-				CharacterSnapshot last = previous != null ? previous : fileStore.read();
-				if (last != null)
+				try
 				{
-					previous = SnapshotFactory.loggedOut(last, Instant.now());
-					fileStore.write(previous);
+					CharacterSnapshot last = previous != null ? previous : fileStore.read();
+					if (last != null)
+					{
+						previous = SnapshotFactory.loggedOut(last, Instant.now());
+						fileStore.write(previous);
+					}
 				}
-			}
-			catch (IOException | RuntimeException e)
-			{
-				log.warn("Could not mark character logged out", e);
-			}
-		});
+				catch (IOException | RuntimeException e)
+				{
+					log.warn("Could not mark character logged out", e);
+				}
+			});
+		}
+		catch (RejectedExecutionException e)
+		{
+			log.debug("Writer shut down; skipping logged-out mark");
+		}
 	}
 }
