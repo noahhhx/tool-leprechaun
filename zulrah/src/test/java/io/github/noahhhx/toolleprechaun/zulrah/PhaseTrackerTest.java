@@ -59,6 +59,22 @@ class PhaseTrackerTest
 	}
 
 	@Test
+	void nextRotationIsPredictedAfterAWrap()
+	{
+		PhaseTracker tracker = new PhaseTracker();
+		List<Phase> one = Rotation.ONE.getPhases();
+		tracker.start(ZulrahForm.RANGE, SpawnLocation.MIDDLE);
+		for (int i = 1; i < one.size(); i++)
+		{
+			feed(tracker, one.get(i));
+		}
+		List<Phase> three = Rotation.THREE.getPhases();
+		feed(tracker, three.get(0));
+		feed(tracker, three.get(1));
+		assertEquals(set(three.get(2)), tracker.next());
+	}
+
+	@Test
 	void jadFlagComesFromTheMatchedRotation()
 	{
 		Rotation rotation = Rotation.ONE;
