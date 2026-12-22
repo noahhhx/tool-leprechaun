@@ -2,14 +2,15 @@ package io.github.noahhhx.toolleprechaun.zulrah;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.runelite.api.gameval.NpcID;
 
 @Getter
 @RequiredArgsConstructor
 public enum ZulrahForm
 {
-	RANGE(2042),
-	MELEE(2043),
-	MAGIC(2044);
+	RANGE(NpcID.SNAKEBOSS_BOSS_RANGED),
+	MELEE(NpcID.SNAKEBOSS_BOSS_MELEE),
+	MAGIC(NpcID.SNAKEBOSS_BOSS_MAGIC);
 
 	private final int npcId;
 

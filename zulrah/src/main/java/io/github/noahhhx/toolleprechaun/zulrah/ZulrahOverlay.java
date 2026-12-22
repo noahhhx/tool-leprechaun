@@ -1,5 +1,6 @@
 package io.github.noahhhx.toolleprechaun.zulrah;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -22,6 +23,7 @@ public class ZulrahOverlay extends Overlay
 {
 	private static final int AREA_SIZE = 5;
 	private static final int LABEL_LINE_HEIGHT = 14;
+	private static final BasicStroke OUTLINE = new BasicStroke(2);
 
 	private final Client client;
 	private final ZulrahPlugin plugin;
@@ -88,7 +90,7 @@ public class ZulrahOverlay extends Overlay
 		{
 			Color fill = new Color(color.getRed(), color.getGreen(), color.getBlue(),
 				Math.max(0, Math.min(255, config.fillOpacity())));
-			OverlayUtil.renderPolygon(graphics, area, color, fill, new java.awt.BasicStroke(2));
+			OverlayUtil.renderPolygon(graphics, area, color, fill, OUTLINE);
 		}
 		return area;
 	}

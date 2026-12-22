@@ -10,6 +10,7 @@ import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.gameval.AnimationID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
@@ -23,10 +24,6 @@ import net.runelite.client.ui.overlay.OverlayManager;
 )
 public class ZulrahPlugin extends Plugin
 {
-	private static final int ANIM_INITIAL_RISE = 5071;
-	private static final int ANIM_RISE = 5073;
-	private static final int ANIM_DEATH = 5804;
-
 	@Inject
 	private Client client;
 
@@ -105,12 +102,12 @@ public class ZulrahPlugin extends Plugin
 		}
 		zulrah = npc;
 		int animation = npc.getAnimation();
-		if (animation == ANIM_DEATH)
+		if (animation == AnimationID.SNAKEBOSS_DEATH)
 		{
 			tracker.reset();
 			return;
 		}
-		if (animation != ANIM_INITIAL_RISE && animation != ANIM_RISE)
+		if (animation != AnimationID.SNAKEBOSS_SPAWN && animation != AnimationID.SNAKEBOSS_EMERGEFAST)
 		{
 			return;
 		}
@@ -119,7 +116,7 @@ public class ZulrahPlugin extends Plugin
 		{
 			return;
 		}
-		if (animation == ANIM_INITIAL_RISE)
+		if (animation == AnimationID.SNAKEBOSS_SPAWN)
 		{
 			tracker.start(form, location);
 		}
