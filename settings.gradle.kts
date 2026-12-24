@@ -9,4 +9,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("common", "character-info", "familiar", "zulrah")
+include("common", "character-info", "familiar", "zulrah", "aoe-warnings")
