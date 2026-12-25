@@ -45,10 +45,10 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GraphicsObjectCreated;
 import net.runelite.api.events.ProjectileMoved;
 import net.runelite.api.gameval.ObjectID;
-import net.runelite.api.gameval.SpotanimID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.Notifier;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -72,12 +72,12 @@ public class AoeWarningsPlugin extends Plugin
 	private final List<CrystalBomb> bombs = new ArrayList<>();
 
 	@Getter(AccessLevel.PACKAGE)
-	private final List<GraphicsObject> lightning = new ArrayList<>();
+	private final List<ActiveGraphic> graphics = new ArrayList<>();
 
 	@Getter(AccessLevel.PACKAGE)
 	private long lastTickMillis;
 
-	private int lightningNotifiedTick = -1;
+	private final NotifyLimiter notifyLimiter = new NotifyLimiter();
 
 	@Inject
 	private AoeWarningsConfig config;
@@ -87,6 +87,12 @@ public class AoeWarningsPlugin extends Plugin
 
 	@Inject
 	private Notifier notifier;
+
+	@Inject
+	private EventBus eventBus;
+
+	@Inject
+	private IdLogger idLogger;
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -108,6 +114,7 @@ public class AoeWarningsPlugin extends Plugin
 	{
 		overlayManager.add(overlay);
 		overlayManager.add(bombOverlay);
+		eventBus.register(idLogger);
 		lastTickMillis = System.currentTimeMillis();
 	}
 
@@ -116,6 +123,8 @@ public class AoeWarningsPlugin extends Plugin
 	{
 		overlayManager.remove(overlay);
 		overlayManager.remove(bombOverlay);
+		eventBus.unregister(idLogger);
+		idLogger.clear();
 		clear();
 	}
 
@@ -139,7 +148,8 @@ public class AoeWarningsPlugin extends Plugin
 
 		boolean inRaid = client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) != 0;
 		AoeProjectile type = AoeProjectile.find(projectile.getId(), client.getTopLevelWorldView().getMapRegions(), inRaid).orElse(null);
-		if (type == null || !type.getSource().enabled(config))
+		if (type == null || !type.getSource().enabled(config)
+			|| type.isGroundOnly() && projectile.getTargetActor() != null)
 		{
 			return;
 		}
@@ -153,17 +163,14 @@ public class AoeWarningsPlugin extends Plugin
 	public void onGraphicsObjectCreated(GraphicsObjectCreated event)
 	{
 		GraphicsObject object = event.getGraphicsObject();
-		if (object.getId() != SpotanimID.OLM_SHOCKWAVE || !WarningSource.OLM_LIGHTNING.enabled(config))
+		GroundGraphic type = GroundGraphic.find(object.getId()).orElse(null);
+		if (type == null || !type.getSource().enabled(config))
 		{
 			return;
 		}
 
-		lightning.add(object);
-		if (lightningNotifiedTick != client.getTickCount())
-		{
-			lightningNotifiedTick = client.getTickCount();
-			notify(WarningSource.OLM_LIGHTNING, "Lightning!");
-		}
+		graphics.add(new ActiveGraphic(object, type));
+		notify(type.getSource(), "AoE attack detected!");
 	}
 
 	@Subscribe
@@ -212,12 +219,15 @@ public class AoeWarningsPlugin extends Plugin
 		lastTickMillis = System.currentTimeMillis();
 		int cycle = client.getGameCycle();
 		projectiles.removeIf(projectile -> projectile.expired(cycle));
-		lightning.removeIf(GraphicsObject::finished);
+		graphics.removeIf(graphic -> graphic.getObject().finished());
 	}
 
 	private void notify(WarningSource source, String message)
 	{
-		notifier.notify(source.notification(config), message);
+		if (notifyLimiter.allow(source, client.getTickCount()))
+		{
+			notifier.notify(source.notification(config), message);
+		}
 	}
 
 	private void clear()
@@ -225,7 +235,7 @@ public class AoeWarningsPlugin extends Plugin
 		projectiles.clear();
 		hazards.clear();
 		bombs.clear();
-		lightning.clear();
-		lightningNotifiedTick = -1;
+		graphics.clear();
+		notifyLimiter.clear();
 	}
 }

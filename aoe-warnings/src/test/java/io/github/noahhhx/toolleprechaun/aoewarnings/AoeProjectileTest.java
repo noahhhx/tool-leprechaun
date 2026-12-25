@@ -43,4 +43,43 @@ class AoeProjectileTest
 		assertFalse(AoeProjectile.OLM_FIRE_LINE.hasTimer());
 		assertTrue(AoeProjectile.OLM_FALLING_CRYSTAL.hasTimer());
 	}
+
+	@Test
+	void helpfulProjectilesAreMarkedHelpful()
+	{
+		assertEquals(Mark.HELPFUL, AoeProjectile.find(SpotanimID.ZEBAK_SAFESPOT_TRAVEL, NOWHERE, false).get().getMark());
+		assertEquals(Mark.HELPFUL, AoeProjectile.find(SpotanimID.VFX_MAD_ANGEL_ATTACK_BOMB_THROW_PROJECTILE, NOWHERE, false).get().getMark());
+		assertEquals(Mark.DANGER, AoeProjectile.find(SpotanimID.ZEBAK_VOMIT_PROJECTILE0, NOWHERE, false).get().getMark());
+	}
+
+	@Test
+	void oldVetionLightningIsGone()
+	{
+		assertFalse(AoeProjectile.isKnown(SpotanimID.KALPHITE_GLOW_TRAVEL));
+		assertFalse(AoeProjectile.find(SpotanimID.KALPHITE_GLOW_TRAVEL, NOWHERE, true).isPresent());
+	}
+
+	@Test
+	void noIdResolvesToTwoRowsInOneZone()
+	{
+		for (AoeProjectile first : AoeProjectile.values())
+		{
+			for (AoeProjectile second : AoeProjectile.values())
+			{
+				if (first != second && first.getId() == second.getId())
+				{
+					boolean overlap = false;
+					for (boolean inRaid : new boolean[]{false, true})
+					{
+						int[][] regions = {NOWHERE, {GROTESQUE_GUARDIANS}, {VERZIK}};
+						for (int[] region : regions)
+						{
+							overlap |= first.getZone().accepts(region, inRaid) && second.getZone().accepts(region, inRaid);
+						}
+					}
+					assertFalse(overlap, first + " and " + second);
+				}
+			}
+		}
+	}
 }

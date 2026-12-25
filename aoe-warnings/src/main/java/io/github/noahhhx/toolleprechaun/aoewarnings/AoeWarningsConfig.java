@@ -63,6 +63,9 @@ public interface AoeWarningsConfig extends Config
 	@ConfigSection(name = "Notifications", description = "When to notify", position = 4, closedByDefault = true)
 	String notificationsSection = "notifications";
 
+	@ConfigSection(name = "Developer", description = "Tools for finding IDs", position = 5, closedByDefault = true)
+	String developerSection = "developer";
+
 	@ConfigItem(
 		keyName = "overlayColor",
 		name = "Overlay colour",
@@ -372,6 +375,174 @@ public interface AoeWarningsConfig extends Config
 		position = 26
 	)
 	default boolean verzik()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "alchemicalhydra",
+		name = "Alchemical Hydra",
+		description = "Warn for Alchemical Hydra attacks",
+		section = warningsSection,
+		position = 54
+	)
+	default boolean alchemicalHydra()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "araxxor",
+		name = "Araxxor",
+		description = "Warn for Araxxor acid",
+		section = warningsSection,
+		position = 55
+	)
+	default boolean araxxor()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "amoxliatl",
+		name = "Amoxliatl",
+		description = "Warn for Amoxliatl ice",
+		section = warningsSection,
+		position = 56
+	)
+	default boolean amoxliatl()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "hueycoatl",
+		name = "Hueycoatl",
+		description = "Warn for Hueycoatl tail shockwaves",
+		section = warningsSection,
+		position = 57
+	)
+	default boolean hueycoatl()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "yama",
+		name = "Yama",
+		description = "Warn for Yama meteors",
+		section = warningsSection,
+		position = 58
+	)
+	default boolean yama()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "maggotking",
+		name = "Maggot King",
+		description = "Warn for Maggot King attacks",
+		section = warningsSection,
+		position = 59
+	)
+	default boolean maggotKing()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "madangel",
+		name = "Mad Angel",
+		description = "Mark Mad Angel balls of light",
+		section = warningsSection,
+		position = 60
+	)
+	default boolean madAngel()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "scurrius",
+		name = "Scurrius",
+		description = "Warn for Scurrius falling debris",
+		section = warningsSection,
+		position = 61
+	)
+	default boolean scurrius()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "zalcano",
+		name = "Zalcano",
+		description = "Warn for Zalcano rocks and fire",
+		section = warningsSection,
+		position = 62
+	)
+	default boolean zalcano()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "vardorvis",
+		name = "Vardorvis",
+		description = "Warn for Vardorvis spikes",
+		section = warningsSection,
+		position = 63
+	)
+	default boolean vardorvis()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "phantommuspah",
+		name = "Phantom Muspah",
+		description = "Warn for Phantom Muspah spikes",
+		section = warningsSection,
+		position = 64
+	)
+	default boolean phantomMuspah()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "zebak",
+		name = "Zebak",
+		description = "Warn for Zebak acid and jugs, and mark the cover rocks",
+		section = warningsSection,
+		position = 65
+	)
+	default boolean zebak()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "baba",
+		name = "Ba-Ba",
+		description = "Warn for Ba-Ba rocks, boulders and coffin blasts",
+		section = warningsSection,
+		position = 66
+	)
+	default boolean baba()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "fracturedarchive",
+		name = "Fractured Archive",
+		description = "Warn for Fractured Archive bosses",
+		section = warningsSection,
+		position = 67
+	)
+	default boolean fracturedArchive()
 	{
 		return true;
 	}
@@ -699,5 +870,197 @@ public interface AoeWarningsConfig extends Config
 	default Notification verzikNotify()
 	{
 		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "alchemicalhydranotify",
+		name = "Alchemical Hydra notify",
+		description = "Notify for Alchemical Hydra",
+		section = notificationsSection,
+		position = 68
+	)
+	default Notification alchemicalHydraNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "araxxornotify",
+		name = "Araxxor notify",
+		description = "Notify for Araxxor",
+		section = notificationsSection,
+		position = 69
+	)
+	default Notification araxxorNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "amoxliatlnotify",
+		name = "Amoxliatl notify",
+		description = "Notify for Amoxliatl",
+		section = notificationsSection,
+		position = 70
+	)
+	default Notification amoxliatlNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "hueycoatlnotify",
+		name = "Hueycoatl notify",
+		description = "Notify for Hueycoatl",
+		section = notificationsSection,
+		position = 71
+	)
+	default Notification hueycoatlNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "yamanotify",
+		name = "Yama notify",
+		description = "Notify for Yama",
+		section = notificationsSection,
+		position = 72
+	)
+	default Notification yamaNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "maggotkingnotify",
+		name = "Maggot King notify",
+		description = "Notify for Maggot King",
+		section = notificationsSection,
+		position = 73
+	)
+	default Notification maggotKingNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "madangelnotify",
+		name = "Mad Angel notify",
+		description = "Notify for Mad Angel",
+		section = notificationsSection,
+		position = 74
+	)
+	default Notification madAngelNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "scurriusnotify",
+		name = "Scurrius notify",
+		description = "Notify for Scurrius",
+		section = notificationsSection,
+		position = 75
+	)
+	default Notification scurriusNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "zalcanonotify",
+		name = "Zalcano notify",
+		description = "Notify for Zalcano",
+		section = notificationsSection,
+		position = 76
+	)
+	default Notification zalcanoNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "vardorvisnotify",
+		name = "Vardorvis notify",
+		description = "Notify for Vardorvis",
+		section = notificationsSection,
+		position = 77
+	)
+	default Notification vardorvisNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "phantommuspahnotify",
+		name = "Phantom Muspah notify",
+		description = "Notify for Phantom Muspah",
+		section = notificationsSection,
+		position = 78
+	)
+	default Notification phantomMuspahNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "zebaknotify",
+		name = "Zebak notify",
+		description = "Notify for Zebak",
+		section = notificationsSection,
+		position = 79
+	)
+	default Notification zebakNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "babanotify",
+		name = "Ba-Ba notify",
+		description = "Notify for Ba-Ba",
+		section = notificationsSection,
+		position = 80
+	)
+	default Notification babaNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "fracturedarchivenotify",
+		name = "Fractured Archive notify",
+		description = "Notify for Fractured Archive",
+		section = notificationsSection,
+		position = 81
+	)
+	default Notification fracturedArchiveNotify()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "helpfulColor",
+		name = "Helpful colour",
+		description = "Colour of tiles to go to or use, such as Zebak's cover rocks",
+		section = overlaySection,
+		position = 82
+	)
+	default Color helpfulColor()
+	{
+		return Color.GREEN;
+	}
+
+	@ConfigItem(
+		keyName = "logIds",
+		name = "Log IDs",
+		description = "Log projectile, graphic, NPC and object IDs to the RuneLite log",
+		section = developerSection,
+		position = 83
+	)
+	default boolean logIds()
+	{
+		return false;
 	}
 }

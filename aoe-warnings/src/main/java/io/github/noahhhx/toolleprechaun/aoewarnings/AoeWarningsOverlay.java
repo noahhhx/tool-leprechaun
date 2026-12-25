@@ -34,7 +34,6 @@ import java.awt.Polygon;
 import java.awt.Stroke;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.GraphicsObject;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
@@ -52,7 +51,6 @@ public class AoeWarningsOverlay extends Overlay
 	private static final int TILE_FILL_ALPHA = 50;
 	private static final int TILE_OUTLINE_ALPHA = 150;
 	private static final int MAX_DISTANCE = 32 * Perspective.LOCAL_TILE_SIZE;
-	private static final Color LIGHTNING = new Color(0, 150, 200);
 	private static final Stroke TILE_STROKE = new BasicStroke(2);
 	private static final Stroke PROJECTILE_STROKE = new BasicStroke(1);
 
@@ -80,14 +78,13 @@ public class AoeWarningsOverlay extends Overlay
 		}
 		LocalPoint playerLocation = player.getLocalLocation();
 
-		if (WarningSource.OLM_LIGHTNING.enabled(config))
+		int cycle = client.getGameCycle();
+		for (ActiveGraphic graphic : plugin.getGraphics())
 		{
-			for (GraphicsObject object : plugin.getLightning())
+			if (graphic.visible(cycle) && graphic.getType().getSource().enabled(config))
 			{
-				if (!object.finished())
-				{
-					drawTile(graphics, object.getLocation(), playerLocation, LIGHTNING);
-				}
+				drawTile(graphics, graphic.getObject().getLocation(), playerLocation, config.overlayColor(),
+					graphic.getType().getSize());
 			}
 		}
 
@@ -95,7 +92,7 @@ public class AoeWarningsOverlay extends Overlay
 		{
 			if (hazard.getSource().enabled(config))
 			{
-				drawTile(graphics, object.getLocalLocation(), playerLocation, hazard.getColour());
+				drawTile(graphics, object.getLocalLocation(), playerLocation, hazard.getColour(), 1);
 			}
 		});
 
@@ -103,7 +100,6 @@ public class AoeWarningsOverlay extends Overlay
 		{
 			return null;
 		}
-		int cycle = client.getGameCycle();
 		Font font = new Font("Arial", config.fontStyle().getStyle(), config.textSize());
 		for (ActiveProjectile projectile : plugin.getProjectiles())
 		{
@@ -115,13 +111,13 @@ public class AoeWarningsOverlay extends Overlay
 		return null;
 	}
 
-	private void drawTile(Graphics2D graphics, LocalPoint location, LocalPoint playerLocation, Color colour)
+	private void drawTile(Graphics2D graphics, LocalPoint location, LocalPoint playerLocation, Color colour, int size)
 	{
 		if (location == null || location.distanceTo(playerLocation) > MAX_DISTANCE)
 		{
 			return;
 		}
-		Polygon polygon = Perspective.getCanvasTilePoly(client, location);
+		Polygon polygon = Perspective.getCanvasTileAreaPoly(client, location, size);
 		if (polygon != null)
 		{
 			OverlayUtil.renderPolygon(graphics, polygon, ColorUtil.colorWithAlpha(colour, TILE_OUTLINE_ALPHA),
@@ -143,7 +139,7 @@ public class AoeWarningsOverlay extends Overlay
 		}
 
 		double fade = config.fade() ? projectile.fade(cycle) : 1;
-		Color base = config.overlayColor();
+		Color base = projectile.getType().getMark() == Mark.HELPFUL ? config.helpfulColor() : config.overlayColor();
 		Color outline = ColorUtil.colorWithAlpha(base, config.outline() ? (int) (OUTLINE_START_ALPHA * fade) : 0);
 		Color fill = ColorUtil.colorWithAlpha(base, (int) (FILL_START_ALPHA * fade));
 		OverlayUtil.renderPolygon(graphics, polygon, outline, fill, PROJECTILE_STROKE);

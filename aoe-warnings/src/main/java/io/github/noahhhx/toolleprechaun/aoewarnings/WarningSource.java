@@ -30,7 +30,21 @@ public enum WarningSource
 	DRAKES(AoeWarningsConfig::drakes, AoeWarningsConfig::drakesNotify),
 	CERBERUS(AoeWarningsConfig::cerberus, AoeWarningsConfig::cerberusNotify),
 	DEMONIC_GORILLA(AoeWarningsConfig::demonicGorilla, AoeWarningsConfig::demonicGorillaNotify),
-	VERZIK(AoeWarningsConfig::verzik, AoeWarningsConfig::verzikNotify);
+	VERZIK(AoeWarningsConfig::verzik, AoeWarningsConfig::verzikNotify),
+	HYDRA(AoeWarningsConfig::alchemicalHydra, AoeWarningsConfig::alchemicalHydraNotify),
+	ARAXXOR(AoeWarningsConfig::araxxor, AoeWarningsConfig::araxxorNotify),
+	AMOXLIATL(AoeWarningsConfig::amoxliatl, AoeWarningsConfig::amoxliatlNotify),
+	HUEYCOATL(AoeWarningsConfig::hueycoatl, AoeWarningsConfig::hueycoatlNotify),
+	YAMA(AoeWarningsConfig::yama, AoeWarningsConfig::yamaNotify),
+	MAGGOT_KING(AoeWarningsConfig::maggotKing, AoeWarningsConfig::maggotKingNotify),
+	MAD_ANGEL(AoeWarningsConfig::madAngel, AoeWarningsConfig::madAngelNotify),
+	SCURRIUS(AoeWarningsConfig::scurrius, AoeWarningsConfig::scurriusNotify),
+	ZALCANO(AoeWarningsConfig::zalcano, AoeWarningsConfig::zalcanoNotify),
+	VARDORVIS(AoeWarningsConfig::vardorvis, AoeWarningsConfig::vardorvisNotify),
+	MUSPAH(AoeWarningsConfig::phantomMuspah, AoeWarningsConfig::phantomMuspahNotify),
+	ZEBAK(AoeWarningsConfig::zebak, AoeWarningsConfig::zebakNotify),
+	BABA(AoeWarningsConfig::baba, AoeWarningsConfig::babaNotify),
+	FRACTURED_ARCHIVE(AoeWarningsConfig::fracturedArchive, AoeWarningsConfig::fracturedArchiveNotify);
 
 	private final Predicate<AoeWarningsConfig> enabled;
 	private final Function<AoeWarningsConfig, Notification> notification;
