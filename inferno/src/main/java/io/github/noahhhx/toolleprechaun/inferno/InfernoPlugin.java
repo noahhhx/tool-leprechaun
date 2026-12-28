@@ -25,6 +25,7 @@
 package io.github.noahhhx.toolleprechaun.inferno;
 
 import com.google.inject.Provides;
+import io.github.noahhhx.toolleprechaun.common.NpcHealth;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;

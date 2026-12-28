@@ -1,3 +1,7 @@
+dependencies {
+    implementation(project(":common"))
+}
+
 tasks.register<JavaExec>("run") {
     group = "application"
     description = "Starts RuneLite with this plugin loaded."

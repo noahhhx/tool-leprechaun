@@ -24,13 +24,13 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package io.github.noahhhx.toolleprechaun.inferno;
+package io.github.noahhhx.toolleprechaun.common;
 
 /** Works out an NPC's health from its health bar, as the Opponent Information plugin does. */
-final class NpcHealth
+public final class NpcHealth
 {
 	/** Returned when the health cannot be worked out. */
-	static final int UNKNOWN = -1;
+	public static final int UNKNOWN = -1;
 
 	private NpcHealth()
 	{
@@ -41,7 +41,7 @@ final class NpcHealth
 	 * @param scale the health bar's full length
 	 * @param maxHp the NPC's maximum health
 	 */
-	static int estimate(int ratio, int scale, int maxHp)
+	public static int estimate(int ratio, int scale, int maxHp)
 	{
 		if (ratio < 0 || scale <= 0 || maxHp <= 0)
 		{
