@@ -9,4 +9,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("common", "character-info", "familiar", "zulrah", "aoe-warnings", "inferno")
+include("common", "character-info", "familiar", "zulrah", "aoe-warnings", "inferno", "alchemical-hydra")
