@@ -7,7 +7,7 @@ checkstyle = "14.5.0"
 runelite-client = { module = "net.runelite:client", version.ref = "runelite" }
 runelite-jshell = { module = "net.runelite:jshell", version.ref = "runelite" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
-junit-bom = "org.junit:junit-bom:5.14.5"
+junit-bom = "org.junit:junit-bom:6.1.3"
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 mockito = "org.mockito:mockito-core:5.25.0"
