@@ -113,6 +113,9 @@ public class AlchemicalHydraPlugin extends Plugin
 	@Getter(AccessLevel.PACKAGE)
 	private final Map<LocalPoint, Projectile> poisonProjectiles = new HashMap<>();
 
+	/** The projectiles in flight that have been handled already. */
+	private final Set<Projectile> seenProjectiles = new HashSet<>();
+
 	@Getter(AccessLevel.PACKAGE)
 	private final Set<GameObject> vents = new HashSet<>();
 
@@ -203,6 +206,7 @@ public class AlchemicalHydraPlugin extends Plugin
 		}
 
 		poisonProjectiles.values().removeIf(p -> p.getEndCycle() < client.getGameCycle());
+		seenProjectiles.removeIf(p -> p.getEndCycle() < client.getGameCycle());
 
 		int ventAnimation = VentCountdown.NO_VENTS;
 		for (GameObject vent : vents)
@@ -249,8 +253,8 @@ public class AlchemicalHydraPlugin extends Plugin
 	{
 		final Projectile projectile = event.getProjectile();
 
-		// Only a projectile that has not started yet is new.
-		if (hydra == null || client.getGameCycle() >= projectile.getStartCycle())
+		// The client posts this repeatedly while a projectile flies, and never before its start cycle.
+		if (hydra == null || !seenProjectiles.add(projectile))
 		{
 			return;
 		}
@@ -337,6 +341,7 @@ public class AlchemicalHydraPlugin extends Plugin
 		hydraNpc = null;
 		hydra = null;
 		poisonProjectiles.clear();
+		seenProjectiles.clear();
 	}
 
 	/** Forgets the fight; the plugin stays on. */

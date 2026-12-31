@@ -132,12 +132,19 @@ class AlchemicalHydraPluginTickTest
 		plugin.onAnimationChanged(event);
 	}
 
-	private void projectile(int id)
+	/** The client only posts the event from the projectile's start cycle on. */
+	private Projectile projectile(int id)
 	{
 		final Projectile projectile = mock(Projectile.class);
 		when(projectile.getId()).thenReturn(id);
-		when(projectile.getStartCycle()).thenReturn(gameCycle + 10);
+		when(projectile.getStartCycle()).thenReturn(gameCycle);
 		when(projectile.getEndCycle()).thenReturn(gameCycle + 30);
+		moved(projectile);
+		return projectile;
+	}
+
+	private void moved(Projectile projectile)
+	{
 		final ProjectileMoved event = new ProjectileMoved();
 		event.setProjectile(projectile);
 		event.setPosition(new LocalPoint(640, 640, 0));
@@ -368,18 +375,34 @@ class AlchemicalHydraPluginTickTest
 	}
 
 	@Test
-	void aProjectileThatHasAlreadyStartedIsNotNew()
+	void aProjectileCountsOnceHoweverLongItFlies()
 	{
 		gameState(GameState.LOGGED_IN);
 		spawnHydra();
-		final Projectile started = mock(Projectile.class);
-		when(started.getId()).thenReturn(SpotanimID.HYDRABOSS_MAGIC_PROJ);
-		when(started.getStartCycle()).thenReturn(gameCycle);
-		final ProjectileMoved event = new ProjectileMoved();
-		event.setProjectile(started);
-		plugin.onProjectileMoved(event);
 
-		assertEquals(0, plugin.getHydra().getAttackCount());
+		final Projectile magic = projectile(SpotanimID.HYDRABOSS_MAGIC_PROJ);
+		moved(magic);
+		tick();
+		moved(magic);
+
+		assertEquals(1, plugin.getHydra().getAttackCount());
+		assertEquals(2, plugin.getHydra().getNextSwitch());
+	}
+
+	@Test
+	void thePrayerSwitchesAfterThreeAttacks()
+	{
+		gameState(GameState.LOGGED_IN);
+		spawnHydra();
+
+		for (int i = 0; i < 3; i++)
+		{
+			assertEquals(AttackStyle.MAGIC, plugin.getHydra().getNextAttack());
+			projectile(SpotanimID.HYDRABOSS_MAGIC_PROJ);
+			tick();
+		}
+
+		assertEquals(AttackStyle.RANGED, plugin.getHydra().getNextAttack());
 	}
 
 	@Test
